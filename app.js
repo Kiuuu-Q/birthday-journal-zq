@@ -93,18 +93,26 @@ function openingFrame(t){
  shell.hidden = spread.hidden = true;
 }
 book.style.left=book.style.top='0px';
-const noteButton=document.createElement('button');
-noteButton.className='hotspot';noteButton.id='equilibriumNote';noteButton.hidden=true;
-noteButton.setAttribute('aria-label','放大 Equilibrium 的手写祝福');
-noteButton.onclick=()=>view('assets/equilibrium.webp',noteButton);
-wrap.append(noteButton);
+const noteButtons=[
+ ['firstNote','第一张手写祝福','note-letter',366,174,301,174,-3],
+ ['rolaNote','Rola 的手绘祝福','note-rola',710,173,273,197,3],
+ ['birthdayNote','十九岁生日祝福','note-nineteen',711,376,247,202,-3],
+ ['equilibriumNote','Equilibrium 的手写祝福','equilibrium',364,377,310,180,2]
+].map(([id,label,file,x,y,w,h,angle])=>{
+ const button=document.createElement('button');
+ button.type='button';button.id=id;button.className='hotspot noteHotspot';button.hidden=true;
+ button.setAttribute('aria-label','放大'+label);
+ Object.assign(button.style,{left:(x-w/2)+'px',top:(y-h/2)+'px',width:w+'px',height:h+'px',transform:'rotate('+angle+'deg)'});
+ button.onclick=()=>view('assets/'+file+'.webp',button);
+ wrap.append(button);return button;
+});
 const bookmarkKey='birthday-journal.reading.v1';
 function savedPosition(){
  try {return JSON.parse(localStorage.getItem(bookmarkKey))} catch {return null}
 }
 function sync(){
  let readingBook=mode==='spread';
- noteButton.hidden=!readingBook||page!==6;
+ for(const button of noteButtons)button.hidden=!readingBook||page!==6;
  try{
   if(readingBook||mode==='end')localStorage.setItem(bookmarkKey,JSON.stringify({page,end:mode==='end'}));
   else if(mode==='home')localStorage.removeItem(bookmarkKey);
@@ -475,10 +483,10 @@ grip.onclick=()=>{if(!dragged)extend(extension>.82?.47:1)};
 
 const cards=[...album.querySelectorAll('.print')].sort((a,b)=>parseFloat(a.style.left)-parseFloat(b.style.left)).map((item,i)=>({item,t:item.style.transform,x:parseFloat(item.style.left)+parseFloat(item.style.width)/2-836,i}));
 function unfold(progress, copies=[]){
- const angle=Math.PI*clamp(progress)/2, rise=Math.sin(angle), folded=1-rise;
- cards.forEach(({item,t,i},index)=>{
-  const depth=9*rise, rotation=(i%2?-1:1)*(4*rise);
-  const transform='translate3d(0,'+(-3*rise)+'px,'+depth+'px) rotateX('+(-14*folded)+'deg) rotateY('+rotation+'deg) '+t;
+ cards.forEach(({item,t,x,i},index)=>{
+  const u=clamp((progress-.035*Math.abs(i-3))/.895), rise=smooth(u), folded=1-rise;
+  const depth=rise*(9+22*Math.sin(Math.PI*u)), rotation=(i%2?-1:1)*(75*folded+4);
+  const transform='translate3d('+(-x*.89*folded)+'px,'+((3-i)*46*folded-3*rise)+'px,'+depth+'px) rotateX('+(-48*folded)+'deg) rotateY('+rotation+'deg) '+t;
   for(const card of [item,copies[index]]){
    if(!card)continue;
    card.style.transformOrigin='50% 92%';
@@ -729,7 +737,7 @@ async function turn(dir,quick=false){
    if(lucky)clovers.draw(target===7?t:1-t,Math.max(page,target)===8);
    if(music)foldPiano(target===3?t:1-t);
    if(mem){
-    unfold(smooth(m),copies);
+    unfold(m,copies);
     movingAlbum.hidden=(a<Math.PI/2?old:target)!==5;
    }
    const cos=Math.cos(a), z=347*Math.sin(a), k=2700/(2700-z);
@@ -851,7 +859,7 @@ async function restorePosition(saved){
  $('hint').classList.add('hide');
  if(page===2){pop.hidden=false;linkage(1)}
  if(page===3){piano.hidden=false;foldPiano(1)}
- if(page===5){album.hidden=false;unfold(1)}
+ if(page===5){album.hidden=false;unfold(0);await animate(1250,t=>unfold(t))}
  if(page===7)clovers.draw(1);
  if(page===8)await winter.ready;
  mode='spread';sync();
