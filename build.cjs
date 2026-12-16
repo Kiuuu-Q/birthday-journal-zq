@@ -2,9 +2,9 @@
 const fs = require('node:fs');
 const sharp = require('sharp');
 const read = name => fs.readFileSync(name, 'utf8');
-const opening = ['desk','wood','first','front18','layer_buds','layer_flowers','layer_letter'];
+const opening = ['desk','wood','first','front18'];
 const filenames = fs.readdirSync('assets').filter(name =>
-  name.endsWith('.webp') && !/^arch15-(?!48\.)/.test(name) && name !== 'notes18.webp' && !name.startsWith('arch16-')
+  name.endsWith('.webp') && !name.startsWith('layer_') && !/^arch15-(?!48\.)/.test(name) && name !== 'notes18.webp' && !name.startsWith('arch16-')
 );
 async function build(offline) {
   const data = {};
@@ -14,7 +14,7 @@ async function build(offline) {
     const path = 'assets/'+name;
     let bytes = fs.readFileSync(path);
     if (!offline || /^(rollnew|snap\d\.|newmini)/.test(name)) {
-      const width = stem === 'wood' ? 900 : stem.startsWith('newmini') ? 330 : 1440;
+      const width = stem === 'wood' ? 700 : stem === 'front18' ? 640 : stem.startsWith('newmini') ? 330 : 1440;
       const optimized = await sharp(bytes).resize({width,withoutEnlargement:true}).webp({quality:79}).toBuffer();
       if (optimized.length < bytes.length) bytes = optimized;
     }
@@ -38,12 +38,20 @@ for (const element of document.querySelectorAll('[data-embedded]')) {
 }`;
   const app = read('app.js');
   const three = offline ? '<script>'+read('three.min.js')+'</script>' : '';
-  const html = read('template.html')
+  let template = read('template.html');
+  // Hidden layer images only establish the proportions of the three cutouts.
+  for (const layer of ['buds','flowers','letter']) {
+    const path = 'assets/layer_'+layer+'.webp';
+    const {width,height} = await sharp(path).metadata();
+    template = template.replace('<img src="'+path+'" alt="">','<span style="display:block;aspect-ratio:'+width+'/'+height+'"></span>');
+  }
+  const samples = offline ? 'window.pianoSamples='+read('assets/piano-samples.json')+';' : '';
+  const html = template
     .replace(/<link rel="preload".*\n/g,'')
     .replace(/<link rel="stylesheet".*?>/,()=>'<style>'+css+'</style>')
     .replace('assets/background.mp3','assets/music.m4a').replace('preload="auto"','preload="none"')
     .replace(/ src="(assets\/[^"]+)"/g,(match,path)=>data[path]?' data-embedded="'+path+'"':match)
-    .replace(/<script src="three.min.js".*<\/script>/,()=>three+'<script>'+bootstrap+'\n'+app+'</script>');
+    .replace(/<script src="three.min.js".*<\/script>/,()=>three+'<script>'+samples+bootstrap+'\n'+app+'</script>');
   const dest=offline?'../../../outputs/生日手账-离线版.html':'index.html';
   fs.writeFileSync(dest,html);
   console.log(dest,fs.statSync(dest).size);
