@@ -35,7 +35,7 @@ function warmImage(src) {
  }
  return decodedPages.get(src);
 }
-const openingImages = [urls[0], urls[1], 'assets/desk.webp', 'assets/wood.webp','assets/front18.webp'].map(warmImage);
+const openingImages = [urls[0], 'assets/desk.webp', 'assets/wood.webp','assets/front18.webp'].map(warmImage);
 let heartZoom=0;let mode='home',page=0,opening=0,reading=0;
 const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>(x=clamp(x),x*x*(3-2*x)),mix=(a,b,t)=>a+(b-a)*t;
 function animate(ms,draw){
@@ -139,6 +139,7 @@ async function openBook(to){
  if(!to)while(page>0)await turn(-1,true);
  mode='busy';sync();$('hint').classList.add('hide');
  await Promise.all(openingImages);
+ if(to)warmImage(urls[1]);
  A.classList.add('moving');book.hidden=false;spread.hidden=false;
  shell.hidden=false;openingFrame(to?0:1);await animate(to?3010:2350,t=>openingFrame(to?t:1-t));
  book.hidden=true;shell.hidden=spread.hidden=!to;A.classList.remove('moving');
@@ -483,6 +484,12 @@ pop.onpointermove=e=>{
 pop.onpointerup=pop.onpointercancel=()=>{if(hold&&dragged)extend(1);hold=null};
 grip.onclick=()=>{if(!dragged)extend(extension>.82?.47:1)};
 
+function loadAlbumPhotos(){
+ for(const img of album.querySelectorAll('img[data-thumb]')){
+  img.src=img.dataset.thumb;
+  img.removeAttribute('data-thumb');
+ }
+}
 const cards=[...album.querySelectorAll('.print')].sort((a,b)=>parseFloat(a.style.left)-parseFloat(b.style.left)).map((item,i)=>({item,t:item.style.transform,x:parseFloat(item.style.left)+parseFloat(item.style.width)/2-836,i}));
 function unfold(progress, copies=[]){
  cards.forEach(({item,t,x,i},index)=>{
@@ -703,7 +710,9 @@ async function turn(dir,quick=false){
  const target=page+dir;if(mode!=='spread'||viewer.open||!urls[target])return;
  mode='turn';
  if(page===4){if(heartOpen||amount)await Promise.all([openHeart(false),slide(0)]);wish.hidden=true}
- sync();await warmImage(urls[target]);
+ sync();
+ if(target===4||target===5||target===6)loadAlbumPhotos();
+ await warmImage(urls[target]);
  const lucky=page===7||target===7;if(lucky)clovers.draw(page===7?1:0,Math.max(page,target)===8);
  const snowTurn=page===8||target===8;if(snowTurn){await winter.ready;winter.frame(page===8?1:0,false)}
  const windowsTurn=page===2||target===2,startExt=page===2?extension:1;
@@ -856,7 +865,9 @@ window.onresize=cameraView;
 const shell=document.createElement('div');shell.id='shell';spread.before(shell);spread.classList.add('first');
 async function restorePosition(saved){
  mode='busy';sync();
- page=saved.page;spread.src=urls[page];spread.classList.toggle('first',page===0);
+ page=saved.page;
+ if(page>=4&&page<=6)loadAlbumPhotos();
+ spread.src=urls[page];spread.classList.toggle('first',page===0);
  openingFrame(1);book.hidden=true;shell.hidden=spread.hidden=false;
  $('hint').classList.add('hide');
  if(page===2){pop.hidden=false;linkage(1)}
