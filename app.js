@@ -106,16 +106,18 @@ const noteButtons=[
  button.onclick=()=>view('assets/'+file+'.webp',button);
  wrap.append(button);return button;
 });
-const bookmarkKey='birthday-journal.reading.v1';
+// Keep recovery scoped to a discarded tab. Opening a shared link starts at the cover.
+const bookmarkKey='birthday-journal.recovery.v2';
 function savedPosition(){
- try {return JSON.parse(localStorage.getItem(bookmarkKey))} catch {return null}
+ if (!document.wasDiscarded) return null;
+ try {return JSON.parse(sessionStorage.getItem(bookmarkKey))} catch {return null}
 }
 function sync(){
  let readingBook=mode==='spread';
  for(const button of noteButtons)button.hidden=!readingBook||page!==6;
  try{
-  if(readingBook||mode==='end')localStorage.setItem(bookmarkKey,JSON.stringify({page,end:mode==='end'}));
-  else if(mode==='home')localStorage.removeItem(bookmarkKey);
+  if(readingBook||mode==='end')sessionStorage.setItem(bookmarkKey,JSON.stringify({page,end:mode==='end'}));
+  else if(mode==='home')sessionStorage.removeItem(bookmarkKey);
  }catch{}
 
  B.classList.toggle('open',readingBook);A.inert=mode!=='home';B.inert=!readingBook;
