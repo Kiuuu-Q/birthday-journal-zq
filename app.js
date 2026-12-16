@@ -22,7 +22,7 @@ function unlockMusic(event) {
 document.addEventListener('click', unlockMusic, true);
 document.addEventListener('keydown', unlockMusic, true);
 startMusic();
-const urls=['assets/first.webp','assets/recipes.webp','assets/windows.webp','assets/piano.webp','assets/letter.webp','assets/memory-base.webp','assets/notes-four.webp','assets/meadow16.webp','assets/winter-paper.webp'];
+const urls=['assets/first.webp','assets/recipes.webp','assets/windows.webp','assets/piano.webp','assets/letter.webp','assets/memory-base.webp','assets/notes-four.webp','assets/meadow16.webp','assets/winter-paper.webp'].map(mediaURL);
 const compact = matchMedia('(max-width: 820px), (pointer: coarse)').matches;
 const sceneZoom = compact ? 1 : 2;
 camera.style.zoom = sceneZoom;
@@ -35,7 +35,7 @@ function warmImage(src) {
  }
  return decodedPages.get(src);
 }
-const openingImages = [urls[0], 'assets/desk.webp', 'assets/wood.webp','assets/front18.webp'].map(warmImage);
+const openingImages = [urls[0], 'assets/desk.webp', 'assets/wood.webp','assets/front18.webp'].map(mediaURL).map(warmImage);
 let heartZoom=0;let mode='home',page=0,opening=0,reading=0;
 const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>(x=clamp(x),x*x*(3-2*x)),mix=(a,b,t)=>a+(b-a)*t;
 function animate(ms,draw){
@@ -403,7 +403,27 @@ function patisserie(){
  window.addEventListener('resize',()=>{if(ritual.open)size()});
  return {begin(){cancelAnimationFrame(frame);size();velocity=yaw=0;pitch=.42;start=last=performance.now();draw(start)},stop(){cancelAnimationFrame(frame);renderer.setSize(1,1,false);key.shadow.map?.dispose();key.shadow.map=null},blow(){off=performance.now()}}
 }
-$('showCake').onclick=()=>{
+let cakeScript;
+function loadCake(){
+ if(window.THREE)return Promise.resolve();
+ if(!cakeScript){
+  cakeScript=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src='three.min.js';
+   script.onload=resolve;
+   script.onerror=()=>{cakeScript=null;script.remove();reject(new Error('蛋糕资源加载失败'))};
+   document.head.append(script);
+  });
+ }
+ return cakeScript;
+}
+$('showCake').onclick=async()=>{
+ const button=$('showCake');
+ button.disabled=true;
+ try {await loadCake()} catch {button.title='点一下重新加载蛋糕';return}
+ finally {button.disabled=false}
+ if(mode!=='spread'||page!==4)return;
+
  stepWish=0;ritual.className='';act.textContent='许个愿';ritual.showModal();act.focus();
  if(!model)model=patisserie();model.begin();
  const a=$('showCake').getBoundingClientRect(),b=sculpt.getBoundingClientRect();
@@ -427,7 +447,7 @@ for(const side of [-1,1]){
  shade.className='cast';card.className='photoLeaves '+(side<0?'westCard':'eastCard');frame.className='lattice '+(side<0?'west':'east');
  for(let row=0;row<2;row++){
   let i=row*2+(side>0?1:0),b=document.createElement('button'),pic=new Image();
-  b.className='mount photo'+i;b.type='button';pic.src=shots[i].replace(".webp","-thumb.webp");pic.alt=['一起吃蛋糕','试戴墨镜','地铁拍立得','一起吃饭'][i];pic.draggable=false;
+  b.className='mount photo'+i;b.type='button';pic.src=mediaURL(shots[i].replace(".webp","-thumb.webp"));pic.alt=['一起吃蛋糕','试戴墨镜','地铁拍立得','一起吃饭'][i];pic.draggable=false;
   const aperture=document.createElement('span');aperture.className='opening';aperture.append(pic);b.append(aperture);b.onclick=()=>{if(!dragged)view(shots[i],b)};card.append(b);
   photoLoads.push(pic.decode().catch(()=>{}));
  }
@@ -486,7 +506,7 @@ grip.onclick=()=>{if(!dragged)extend(extension>.82?.47:1)};
 
 function loadAlbumPhotos(){
  for(const img of album.querySelectorAll('img[data-thumb]')){
-  img.src=img.dataset.thumb;
+  img.src=mediaURL(img.dataset.thumb);
   img.removeAttribute('data-thumb');
  }
 }
@@ -535,7 +555,7 @@ const winter=(()=>{
    const images = [girl, openArch, frames, opposite];
    for (let start = 0; start < images.length; start += 4) {
     await Promise.all(images.slice(start, start + 4).map(image => {
-     image.src = image.dataset.source;
+     image.src = mediaURL(image.dataset.source);
      return image.decode();
     }));
    }
@@ -711,6 +731,7 @@ async function turn(dir,quick=false){
  mode='turn';
  if(page===4){if(heartOpen||amount)await Promise.all([openHeart(false),slide(0)]);wish.hidden=true}
  sync();
+ if(target===3||target===4)loadCake().catch(()=>{});
  if(target===4||target===5||target===6)loadAlbumPhotos();
  await warmImage(urls[target]);
  const lucky=page===7||target===7;if(lucky)clovers.draw(page===7?1:0,Math.max(page,target)===8);
@@ -804,7 +825,7 @@ const endCtx=endSnow.getContext('2d');
 async function closeLast(closing,instant=false) {
  if (mode !== (closing ? 'spread' : 'end') || page !== urls.length-1) return;
  mode='busy';sync();
- await warmImage('assets/back18.webp');
+ await warmImage(mediaURL('assets/back18.webp'));
  const snow=$('winter');
  binding.style.backgroundImage=getComputedStyle(shell).backgroundImage;
  binding.style.clipPath=getComputedStyle(shell).clipPath;
@@ -849,7 +870,7 @@ window.onkeydown=e=>{if(viewer.open||ritual.open)return;if(e.key==='Escape')goBa
 window.onresize=cameraView;
   function view(src,source){
     if(mode!=='spread'||viewer.open)return;
-    const img=viewer.querySelector('img');img.src=window.fullPhotos?.[src]||src;viewer.classList.toggle('food',page===1);viewer.classList.toggle('fullPrint',page===5||page===2);
+    const img=viewer.querySelector('img');img.src=mediaURL(src);viewer.classList.toggle('food',page===1);viewer.classList.toggle('fullPrint',page===5||page===2);
     const box=source.getBoundingClientRect();viewer.showModal();
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)viewer.animate([{opacity:.45,transform:'translate('+(box.x+box.width/2-innerWidth/2)+'px,'+(box.y+box.height/2-innerHeight/2)+'px) scale(.3)'},{opacity:1,transform:'rotate(-1deg)'}],{duration:460,easing:'cubic-bezier(.16,.78,.2,1)'});
   }
